@@ -1,5 +1,38 @@
 import pandas as pd
 
+from audit_logger import create_audit_event, append_audit_event
+
+def test_audit_event_creation():
+
+    event = create_audit_event(
+        action="Patient registration",
+        patient_id="TEST003",
+        details="Synthetic test event"
+    )
+
+    assert event["action"] == "Patient registration"
+    assert event["patient_id"] == "TEST003"
+    assert event["event_id"]
+    assert event["timestamp_utc"]
+
+
+def test_audit_event_append():
+
+    event = create_audit_event(
+        action="Recommendation request",
+        patient_id="TEST004",
+        details="Synthetic test event"
+    )
+
+    events = append_audit_event(
+        pd.DataFrame(),
+        event
+    )
+
+    assert len(events) == 1
+    assert events.iloc[0]["action"] == "Recommendation request"
+
+
 from recommendation_engine import (
     validate_formulary,
     get_verified_products,
