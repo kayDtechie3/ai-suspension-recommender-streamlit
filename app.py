@@ -5,6 +5,7 @@ from recommendation_engine import find_product_candidates
 from patient_manager import create_patient_record, save_patient_record
 from safety_checker import check_allergy_match
 from interaction_checker import check_interactions
+from clinical_workflow import run_clinical_workflow
 
 st.set_page_config(
     page_title="AI Suspension Recommender",
@@ -176,13 +177,122 @@ elif page == "Patient Management":
 
 
 
+
 elif page == "Suspension Recommender":
-    st.header("Suspension Recommendation Engine")
+    st.header("Clinical Suspension Recommendation Workflow")
 
     st.warning(
-        "Clinical decision-support prototype. "
-        "Candidate retrieval is not a prescription or treatment recommendation."
+        "Prototype only. Results are potential product candidates, "
+        "not prescriptions or confirmed treatment recommendations."
     )
+
+    patients = st.session_state.patients
+
+    if patients.empty:
+        st.info(
+            "Register a synthetic patient before starting the workflow."
+        )
+
+    else:
+        selected_id = st.selectbox(
+            "Select synthetic patient",
+            patients["patient_id"].tolist(),
+            key="workflow_patient"
+        )
+
+        patient = patients[
+            patients["patient_id"] == selected_id
+        ].iloc[0].to_dict()
+
+        indication = st.text_input(
+            "Clinical indication",
+            placeholder="Enter an indication matching the formulary"
+        )
+
+        current_ingredients_text = st.text_input(
+            "Current active ingredients",
+            placeholder="Ingredient A, Ingredient B"
+        )
+
+        current_ingredients = [
+            item.strip()
+            for item in current_ingredients_text.split(",")
+            if item.strip()
+        ]
+
+        if st.button("Run clinical workflow"):
+            if not indication.strip():
+                st.error("Enter a clinical indication.")
+            else:
+                try:
+                    result = run_clinical_workflow(
+                        patient=patient,
+                        indication=indication,
+                        formulary=formulary,
+                        interaction_database=interaction_database,
+                        current_ingredients=current_ingredients
+                    )
+
+                    st.subheader("Workflow results")
+
+                    st.metric(
+                        "Potential candidates",
+                        result["candidate_count"]
+                    )
+
+                    st.write(
+                        "Patient ID:",
+                        result["patient_id"]
+                    )
+
+                    if result["candidates"]:
+                        for candidate in result["candidates"]:
+                            with st.expander(
+                                candidate["product_name"]
+                            ):
+                                st.write(
+                                    "Active ingredient:",
+                                    candidate["active_ingredient"]
+                                )
+
+                                st.write(
+                                    "Allergy screening:",
+                                    candidate["allergy_status"]
+                                )
+
+                                st.write(
+                                    "Interaction records:",
+                                    len(candidate["interaction_records"])
+                                )
+
+                                for interaction in candidate["interaction_records"]:
+                                    st.write(
+                                        interaction["ingredient_a"],
+                                        "+",
+                                        interaction["ingredient_b"]
+                                    )
+                                    st.write(
+                                        "Severity:",
+                                        interaction["severity"]
+                                    )
+
+                                st.warning(
+                                    candidate["review_status"]
+                                )
+                    else:
+                        st.info(
+                            "No verified product candidates matched "
+                            "the supplied indication."
+                        )
+
+                    st.warning(
+                        "Professional clinical review is required. "
+                        "No prescription or dose has been generated."
+                    )
+
+                except ValueError as error:
+                    st.error(str(error))
+
 
     st.subheader("Search verified pharmaceutical products")
 
