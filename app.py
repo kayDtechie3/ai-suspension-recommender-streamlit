@@ -3,6 +3,7 @@ import pandas as pd
 from pathlib import Path
 from recommendation_engine import find_product_candidates
 from patient_manager import create_patient_record, save_patient_record
+from safety_checker import check_allergy_match
 
 st.set_page_config(
     page_title="AI Suspension Recommender",
@@ -237,9 +238,61 @@ elif page == "Suspension Recommender":
                 st.error(str(error))
 
 
+
 elif page == "Safety Checks":
-    st.header("Medication Safety Checks")
-    st.info("Allergy, contraindication and interaction checks will be implemented here.")
+    st.header("Medication Safety Screening")
+
+    st.warning(
+        "Prototype screening only. A negative result does not establish "
+        "medication safety. Qualified clinical review is required."
+    )
+
+    patients = st.session_state.patients
+
+    if patients.empty:
+        st.info(
+            "Register a synthetic patient in Patient Management "
+            "before performing a screening test."
+        )
+
+    else:
+        patient_ids = patients["patient_id"].tolist()
+
+        selected_id = st.selectbox(
+            "Select synthetic patient",
+            patient_ids
+        )
+
+        selected_patient = patients[
+            patients["patient_id"] == selected_id
+        ].iloc[0]
+
+        st.subheader("Patient information")
+        st.write("Patient ID:", selected_patient["patient_id"])
+        st.write("Recorded allergies:", selected_patient["allergies"] or "Not supplied")
+
+        ingredient = st.text_input(
+            "Active ingredient to screen",
+            placeholder="Enter an ingredient name"
+        )
+
+        if st.button("Run preliminary allergy screening"):
+            if not ingredient.strip():
+                st.error("Enter an active ingredient.")
+            else:
+                result = check_allergy_match(
+                    selected_patient["allergies"],
+                    ingredient
+                )
+
+                if result["status"] == "POTENTIAL_ALLERGY_MATCH":
+                    st.error(result["status"])
+                elif result["status"] == "NO_EXACT_MATCH":
+                    st.info(result["status"])
+                else:
+                    st.warning(result["status"])
+
+                st.write(result["message"])
 
 elif page == "AI Assistant":
     st.header("AI Clinical Assistant")
