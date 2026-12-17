@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 from pathlib import Path
 from recommendation_engine import find_product_candidates
+from patient_manager import create_patient_record, save_patient_record
 
 st.set_page_config(
     page_title="AI Suspension Recommender",
@@ -19,6 +20,8 @@ def load_formulary():
     return pd.read_csv(FORMULARY_PATH)
 
 formulary = load_formulary()
+if "patients" not in st.session_state:
+    st.session_state.patients = pd.DataFrame()
 
 st.title("💊 AI Pharmaceutical Suspension Recommender")
 st.caption("Clinical decision-support prototype")
@@ -44,7 +47,10 @@ if page == "Dashboard":
 
     col1, col2, col3 = st.columns(3)
 
-    col1.metric("Formulary Records", len(formulary))
+    col1.metric(
+    "Registered Patients",
+    len(st.session_state.patients)
+)
     col2.metric("Verified Products", 0)
     col3.metric("Recommendations", 0)
 
@@ -80,9 +86,80 @@ elif page == "Pharmaceutical Formulary":
         st.write(f"Records found: {len(results)}")
         st.dataframe(results, use_container_width=True)
 
+
 elif page == "Patient Management":
     st.header("Patient Management")
-    st.info("Patient registration will be implemented here.")
+
+    st.warning(
+        "Synthetic test records only. Do not enter real patient information."
+    )
+
+    st.subheader("Register a synthetic patient")
+
+    with st.form("patient_registration_form"):
+        patient_id = st.text_input("Patient ID")
+
+        age_years = st.number_input(
+            "Age (years)",
+            min_value=0,
+            max_value=120,
+            value=18
+        )
+
+        weight_kg = st.number_input(
+            "Weight (kg)",
+            min_value=0.1,
+            max_value=500.0,
+            value=60.0
+        )
+
+        record_type = "Synthetic test record"
+
+        allergies = st.text_area(
+            "Allergies",
+            placeholder="Enter synthetic test information"
+        )
+
+        clinical_notes = st.text_area(
+            "Clinical notes",
+            placeholder="Enter synthetic test information"
+        )
+
+        submitted = st.form_submit_button("Register patient")
+
+        if submitted:
+            try:
+                record = create_patient_record(
+                    patient_id,
+                    age_years,
+                    weight_kg,
+                    record_type,
+                    allergies,
+                    clinical_notes
+                )
+
+                st.session_state.patients = save_patient_record(
+                    record,
+                    st.session_state.patients
+                )
+
+                st.success("Synthetic patient record created!")
+
+            except ValueError as error:
+                st.error(str(error))
+
+    st.divider()
+
+    st.subheader("Registered patients")
+
+    patients = st.session_state.patients
+
+    if patients.empty:
+        st.info("No synthetic patient records registered yet.")
+    else:
+        st.dataframe(patients, use_container_width=True)
+        st.metric("Registered patients", len(patients))
+
 
 
 elif page == "Suspension Recommender":
