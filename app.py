@@ -4,6 +4,7 @@ from pathlib import Path
 from recommendation_engine import find_product_candidates
 from patient_manager import create_patient_record, save_patient_record
 from safety_checker import check_allergy_match
+from interaction_checker import check_interactions
 
 st.set_page_config(
     page_title="AI Suspension Recommender",
@@ -21,6 +22,18 @@ def load_formulary():
     return pd.read_csv(FORMULARY_PATH)
 
 formulary = load_formulary()
+INTERACTION_PATH = Path("data/interaction_template.csv")
+
+
+@st.cache_data
+def load_interaction_database():
+    if not INTERACTION_PATH.exists():
+        return pd.DataFrame()
+
+    return pd.read_csv(INTERACTION_PATH)
+
+
+interaction_database = load_interaction_database()
 if "patients" not in st.session_state:
     st.session_state.patients = pd.DataFrame()
 
@@ -239,13 +252,137 @@ elif page == "Suspension Recommender":
 
 
 
+
 elif page == "Safety Checks":
     st.header("Medication Safety Screening")
 
     st.warning(
-        "Prototype screening only. A negative result does not establish "
-        "medication safety. Qualified clinical review is required."
+        "Prototype only. Screening results do not establish "
+        "that a medication or combination is safe."
     )
+
+    patients = st.session_state.patients
+
+    if patients.empty:
+        st.info(
+            "Register a synthetic patient before running safety checks."
+        )
+
+    else:
+        patient_ids = patients["patient_id"].tolist()
+
+        selected_id = st.selectbox(
+            "Select synthetic patient",
+            patient_ids
+        )
+
+        selected_patient = patients[
+            patients["patient_id"] == selected_id
+        ].iloc[0]
+
+        st.subheader("Patient information")
+        st.write("Patient ID:", selected_id)
+        st.write(
+            "Recorded allergies:",
+            selected_patient["allergies"] or "Not supplied"
+        )
+
+        # Allergy screening
+        st.divider()
+        st.subheader("1. Allergy screening")
+
+        ingredient = st.text_input(
+            "Active ingredient",
+            key="allergy_ingredient"
+        )
+
+        if st.button("Run allergy screening"):
+            if not ingredient.strip():
+                st.error("Enter an active ingredient.")
+            else:
+                result = check_allergy_match(
+                    selected_patient["allergies"],
+                    ingredient
+                )
+
+                st.write("Status:", result["status"])
+                st.write(result["message"])
+
+        # Drug interaction screening
+        st.divider()
+        st.subheader("2. Drug-interaction screening")
+
+        medicines = st.text_area(
+            "Enter active ingredients",
+            placeholder="Ingredient A, Ingredient B, Ingredient C"
+        )
+
+        st.caption(
+            "Enter ingredient names separated by commas. "
+            "Use synthetic test information only."
+        )
+
+        if st.button("Check drug interactions"):
+            ingredients = [
+                item.strip()
+                for item in medicines.split(",")
+                if item.strip()
+            ]
+
+            if len(ingredients) < 2:
+                st.error(
+                    "Enter at least two active ingredients."
+                )
+
+            elif interaction_database.empty:
+                st.warning(
+                    "The interaction database is empty. "
+                    "No interaction assessment can be made."
+                )
+
+            else:
+                try:
+                    results = check_interactions(
+                        ingredients,
+                        interaction_database
+                    )
+
+                    if results:
+                        st.error(
+                            f"{len(results)} verified interaction "
+                            "record(s) found."
+                        )
+
+                        for result in results:
+                            with st.expander(
+                                f"{result['ingredient_a']} + "
+                                f"{result['ingredient_b']}"
+                            ):
+                                st.write(
+                                    "**Severity:**",
+                                    result["severity"]
+                                )
+                                st.write(
+                                    "**Clinical effect:**",
+                                    result["clinical_effect"]
+                                )
+                                st.write(
+                                    "**Management:**",
+                                    result["management"]
+                                )
+                                st.write(
+                                    "**Source:**",
+                                    result["source_reference"]
+                                )
+                    else:
+                        st.info(
+                            "No matching verified interaction records "
+                            "were found. This does not establish safety."
+                        )
+
+                except ValueError as error:
+                    st.error(str(error))
+
 
     patients = st.session_state.patients
 
