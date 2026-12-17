@@ -1,7 +1,7 @@
-
 import streamlit as st
 import pandas as pd
 from pathlib import Path
+
 
 from recommendation_engine import find_product_candidates
 from patient_manager import create_patient_record, save_patient_record
@@ -701,3 +701,47 @@ st.caption(
     "Prototype only. Not for autonomous diagnosis, prescribing, "
     "or real patient treatment decisions."
 )
+
+from interaction_checker import check_interactions
+
+
+def test_verified_interaction_is_detected():
+
+    database = pd.DataFrame([{
+        "ingredient_a": "ingredient_a",
+        "ingredient_b": "ingredient_b",
+        "severity": "Synthetic test severity",
+        "clinical_effect": "Synthetic test effect",
+        "management": "Professional review required",
+        "source_reference": "SYNTHETIC-TEST",
+        "verification_status": "verified"
+    }])
+
+    results = check_interactions(
+        ["ingredient_a", "ingredient_b"],
+        database
+    )
+
+    assert len(results) == 1
+    assert results[0]["severity"] == "Synthetic test severity"
+
+
+def test_unverified_interaction_is_ignored():
+
+    database = pd.DataFrame([{
+        "ingredient_a": "ingredient_a",
+        "ingredient_b": "ingredient_b",
+        "severity": "Synthetic test severity",
+        "clinical_effect": "Synthetic test effect",
+        "management": "Professional review required",
+        "source_reference": "SYNTHETIC-TEST",
+        "verification_status": "unverified"
+    }])
+
+    results = check_interactions(
+        ["ingredient_a", "ingredient_b"],
+        database
+    )
+
+    assert len(results) == 0
+
