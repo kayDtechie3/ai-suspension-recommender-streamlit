@@ -54,6 +54,7 @@ page = st.sidebar.radio(
         "Safety Checks",
         "AI Assistant",
         "Reports",
+        "Audit Trail",
         "Settings"
     ]
 )
@@ -572,6 +573,39 @@ elif page == "AI Assistant":
 elif page == "Reports":
     st.header("Reports and Analytics")
     st.info("Reporting features will be implemented here.")
+
+elif page == "Audit Trail":
+    st.title("Audit Trail")
+
+    st.caption(
+        "Prototype activity log. Events are temporary "
+        "and will disappear when the session resets."
+    )
+
+    if st.session_state.audit_events.empty:
+        st.info("No audit events recorded yet.")
+
+    else:
+        st.metric(
+            "Total Events",
+            len(st.session_state.audit_events)
+        )
+
+        st.dataframe(
+            st.session_state.audit_events,
+            use_container_width=True
+        )
+
+        csv_data = st.session_state.audit_events.to_csv(
+            index=False
+        )
+
+        st.download_button(
+            label="Download Audit Log",
+            data=csv_data,
+            file_name="audit_log.csv",
+            mime="text/csv"
+        )
 
 elif page == "Settings":
     st.header("Settings")
