@@ -6,6 +6,7 @@ from patient_manager import create_patient_record, save_patient_record
 from safety_checker import check_allergy_match
 from interaction_checker import check_interactions
 from clinical_workflow import run_clinical_workflow
+from audit_logger import create_audit_event, append_audit_event
 
 st.set_page_config(
     page_title="AI Suspension Recommender",
@@ -156,6 +157,18 @@ elif page == "Patient Management":
                 st.session_state.patients = save_patient_record(
                     record,
                     st.session_state.patients
+                    event = create_audit_event(
+                    action="Patient registration",
+                    patient_id=record["patient_id"],
+                    details="Synthetic patient record created."
+)
+
+st.session_state.audit_events = append_audit_event(
+    st.session_state.audit_events,
+    event
+)
+                    if "audit_events" not in st.session_state:
+                    st.session_state.audit_events = pd.DataFrame()
                 )
 
                 st.success("Synthetic patient record created!")
@@ -232,6 +245,17 @@ elif page == "Suspension Recommender":
                         interaction_database=interaction_database,
                         current_ingredients=current_ingredients
                     )
+                    event = create_audit_event(
+                    action="Suspension recommendation request",
+                    patient_id=patient.get("patient_id", ""),
+                    details=f"Indication entered: {indication}",
+                    review_status="Pending professional review"
+)
+
+st.session_state.audit_events = append_audit_event(
+    st.session_state.audit_events,
+    event
+)
 
                     st.subheader("Workflow results")
 
