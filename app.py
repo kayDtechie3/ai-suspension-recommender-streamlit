@@ -1,22 +1,27 @@
-
 import streamlit as st
+import pandas as pd
+from pathlib import Path
 
-# Page configuration
 st.set_page_config(
     page_title="AI Suspension Recommender",
     page_icon="💊",
     layout="wide"
 )
 
-# Application title
+FORMULARY_PATH = Path("data/formulary_template.csv")
+
+@st.cache_data
+def load_formulary():
+    if not FORMULARY_PATH.exists():
+        return pd.DataFrame()
+
+    return pd.read_csv(FORMULARY_PATH)
+
+formulary = load_formulary()
+
 st.title("💊 AI Pharmaceutical Suspension Recommender")
+st.caption("Clinical decision-support prototype")
 
-st.write(
-    "A clinical decision-support platform for pharmaceutical "
-    "suspension information and recommendation workflows."
-)
-
-# Sidebar navigation
 st.sidebar.title("Navigation")
 
 page = st.sidebar.radio(
@@ -33,61 +38,76 @@ page = st.sidebar.radio(
     ]
 )
 
-# Dashboard
 if page == "Dashboard":
     st.header("Dashboard")
-    st.info("Welcome to your pharmaceutical recommendation platform.")
 
     col1, col2, col3 = st.columns(3)
 
-    col1.metric("Registered Patients", "0")
-    col2.metric("Formulary Products", "0")
-    col3.metric("Recommendations", "0")
+    col1.metric("Formulary Records", len(formulary))
+    col2.metric("Verified Products", 0)
+    col3.metric("Recommendations", 0)
+
+    st.info("Your application workspace is ready.")
 
     st.subheader("System Overview")
-    st.write("Your application workspace is ready.")
+    st.write(
+        "The pharmaceutical formulary is now connected. "
+        "Additional modules will be developed in subsequent steps."
+    )
 
-# Patient Management
-elif page == "Patient Management":
-    st.header("Patient Management")
-    st.info("Patient registration and management will be implemented here.")
-
-# Pharmaceutical Formulary
 elif page == "Pharmaceutical Formulary":
     st.header("Pharmaceutical Formulary")
-    st.info("The pharmaceutical product database will be implemented here.")
 
-# Suspension Recommender
+    if formulary.empty:
+        st.info(
+            "The formulary is currently empty. "
+            "Add reviewed product records before using this module."
+        )
+    else:
+        search = st.text_input("Search products")
+
+        if search:
+            mask = formulary.astype(str).apply(
+                lambda column: column.str.contains(
+                    search, case=False, na=False
+                )
+            ).any(axis=1)
+            results = formulary[mask]
+        else:
+            results = formulary
+
+        st.write(f"Records found: {len(results)}")
+        st.dataframe(results, use_container_width=True)
+
+elif page == "Patient Management":
+    st.header("Patient Management")
+    st.info("Patient registration will be implemented here.")
+
 elif page == "Suspension Recommender":
     st.header("Suspension Recommender")
     st.warning(
-        "Recommendations are not yet enabled. "
-        "Clinical validation and safety rules must be implemented first."
+        "Recommendation functionality is not enabled yet. "
+        "Clinical rules and validation must be implemented first."
     )
 
-# Safety Checks
 elif page == "Safety Checks":
     st.header("Medication Safety Checks")
     st.info("Allergy, contraindication and interaction checks will be implemented here.")
 
-# AI Assistant
 elif page == "AI Assistant":
     st.header("AI Clinical Assistant")
     st.info("A verified pharmaceutical knowledge assistant will be implemented here.")
 
-# Reports
 elif page == "Reports":
     st.header("Reports and Analytics")
-    st.info("Reporting and analytics will be implemented here.")
+    st.info("Reporting features will be implemented here.")
 
-# Settings
 elif page == "Settings":
     st.header("Settings")
     st.info("Application configuration will be implemented here.")
 
 st.divider()
-
 st.caption(
-    "Prototype only | Clinical decision support requires professional review. "
-    "Not for autonomous diagnosis or prescribing."
+    "Prototype only. Not for autonomous diagnosis, prescribing, "
+    "or real patient treatment decisions."
 )
