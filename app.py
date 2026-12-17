@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 from pathlib import Path
+from recommendation_engine import find_product_candidates
 
 st.set_page_config(
     page_title="AI Suspension Recommender",
@@ -83,12 +84,81 @@ elif page == "Patient Management":
     st.header("Patient Management")
     st.info("Patient registration will be implemented here.")
 
+
 elif page == "Suspension Recommender":
-    st.header("Suspension Recommender")
+    st.header("Suspension Recommendation Engine")
+
     st.warning(
-        "Recommendation functionality is not enabled yet. "
-        "Clinical rules and validation must be implemented first."
+        "Clinical decision-support prototype. "
+        "Candidate retrieval is not a prescription or treatment recommendation."
     )
+
+    st.subheader("Search verified pharmaceutical products")
+
+    indication = st.text_input(
+        "Enter an exact approved indication",
+        placeholder="Enter an indication from the verified formulary"
+    )
+
+    if st.button("Find product candidates"):
+        if not indication.strip():
+            st.error("Please enter an indication.")
+        else:
+            try:
+                candidates = find_product_candidates(
+                    formulary,
+                    indication
+                )
+
+                if candidates.empty:
+                    st.warning(
+                        "No verified products matched this exact indication."
+                    )
+                else:
+                    st.success(
+                        f"{len(candidates)} verified candidate(s) found."
+                    )
+
+                    for _, product in candidates.iterrows():
+                        with st.expander(product["product_name"]):
+                            st.write(
+                                "**Active ingredient:**",
+                                product["active_ingredient"]
+                            )
+
+                            st.write(
+                                "**Dosage form:**",
+                                product["dosage_form"]
+                            )
+
+                            st.write(
+                                "**Concentration:**",
+                                product["concentration"]
+                            )
+
+                            st.write(
+                                "**Manufacturer:**",
+                                product["manufacturer"]
+                            )
+
+                            st.write(
+                                "**Approved use:**",
+                                product["approved_use"]
+                            )
+
+                            st.write(
+                                "**Evidence reference:**",
+                                product["source_reference"]
+                            )
+
+                            st.caption(
+                                "Candidate retrieval only. "
+                                "Clinical suitability requires professional review."
+                            )
+
+            except ValueError as error:
+                st.error(str(error))
+
 
 elif page == "Safety Checks":
     st.header("Medication Safety Checks")
